@@ -701,9 +701,9 @@ else:
         st.markdown("<hr>", unsafe_allow_html=True)
 
     phase_keys = {
-        "Basic Test": ("basic", "Section: Basic Test", "marks", "completed_basic", 150),
-        "Advanced Test": ("advanced", "Section: Advanced Test", "adv_marks", "completed_adv", 180),
-        "Current Affairs": ("ca", "Section: Current Affairs", "ca_marks", "completed_ca", 660),
+        "Basic Test": ("basic", "Section: Basic Test", "marks", "completed_basic", 720),
+        "Advanced Test": ("advanced", "Section: Advanced Test", "adv_marks", "completed_adv", 720),
+        "Current Affairs": ("ca", "Section: Current Affairs", "ca_marks", "completed_ca", 900),
     }
     
     phase_id, header_title, score_key, completion_key, test_duration = phase_keys[test_phase]

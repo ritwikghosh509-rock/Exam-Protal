@@ -729,9 +729,9 @@ else:
 
     # ----------------- TIMER DURATIONS -----------------
     phase_keys = {
-        "Basic Test": ("basic", "Section: Basic Test", "marks", "completed_basic", 720),           # 12 min
-        "Advanced Test": ("advanced", "Section: Advanced Test", "adv_marks", "completed_adv", 720), # 12 min
-        "Current Affairs": ("ca", "Section: Current Affairs", "ca_marks", "completed_ca", 900),     # 15 min
+        "Basic Test": ("basic", "Section: Basic Test", "marks", "completed_basic", 420),           # 7 min
+        "Advanced Test": ("advanced", "Section: Advanced Test", "adv_marks", "completed_adv", 660), # 11 min
+        "Current Affairs": ("ca", "Section: Current Affairs", "ca_marks", "completed_ca", 1080),     # 18 min
     }
     
     phase_id, header_title, score_key, completion_key, test_duration = phase_keys[test_phase]

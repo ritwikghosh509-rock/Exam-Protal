@@ -111,6 +111,16 @@ div[data-testid="column"]:nth-child(3) .stButton > button:hover {
     text-align: center;
     box-shadow: 0 2px 4px rgba(0,0,0,0.05);
 }
+
+/* Student Response Review Cards */
+.review-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+}
 </style>""", unsafe_allow_html=True)
 
 # ----------------- ANTI-CHEATING JAVASCRIPT -----------------
@@ -139,24 +149,24 @@ ADMIN_PASSWORD = "Admin123"
 
 # ----------------- INDIVIDUAL FILE MAPPINGS -----------------
 PDF_MAPPING_BASIC = {
-    "Rajat": ["Basics_M_29.pdf"],
-    "Manab": ["Basics_M_29.pdf"],
-    "Subho": ["Basics_M_29.pdf"],
-    "Srijani": ["Basics_M_29.pdf"]
+    "Rajat": ["Basics_02-12.pdf"],
+    "Manab": ["Basics_02-12.pdf"],
+    "Subho": ["Basics_02-12.pdf"],
+    "Srijani": ["Basics_02-12.pdf"]
 }
 
 PDF_MAPPING_ADVANCED = {
-    "Rajat": ["Advance_M_29.pdf"],
-    "Manab": ["Advance_M_29.pdf"],
-    "Subho": ["Advance_M_29.pdf"],
-    "Srijani": ["Advance_M_29.pdf"]
+    "Rajat": ["Advance_02-12.pdf"],
+    "Manab": ["Advance_02-12.pdf"],
+    "Subho": ["Advance_02-12.pdf"],
+    "Srijani": ["Advance_02-12.pdf"]
 }
 
 PDF_MAPPING_CA = {
-    "Rajat": ["CA_March.pdf"],
-    "Manab": ["CA_March.pdf"],
-    "Subho": ["CA_March.pdf"],
-    "Srijani": ["CA_March.pdf"]
+    "Rajat": ["CA_02-12.pdf"],
+    "Manab": ["CA_02-12.pdf"],
+    "Subho": ["CA_02-12.pdf"],
+    "Srijani": ["CA_02-12.pdf"]
 }
 
 # ----------------- BULLETPROOF PDF PARSER -----------------
@@ -203,7 +213,7 @@ def format_question_html(text):
     return escaped.replace("\n", "<br>")
 
 @st.cache_data
-def extract_questions_from_pdf(filepath, _parser_version=6):
+def extract_questions_from_pdf(filepath, _parser_version=7):
     if not PYPDF_AVAILABLE or not os.path.exists(filepath):
         return []
     try:
@@ -219,6 +229,9 @@ def extract_questions_from_pdf(filepath, _parser_version=6):
 
         raw_text = "\n" + "\n".join(page_texts)
         full_text = clean_pdf_text(raw_text)
+
+        # Truncate any trailing Quick-Reference Answer Key summary table (e.g. CA_02-12.pdf pages 12-13)
+        full_text = re.sub(r'(?im)^[ \t]*Quick-Reference Answer Key[\s\S]*$', '', full_text)
 
         # Split strictly on question markers at line starts (e.g. Q1., Q12., QUESTION 1)
         parts = re.split(
@@ -250,9 +263,9 @@ def extract_questions_from_pdf(filepath, _parser_version=6):
             ans_match = re.search(r'(?i)\b(?:Correct[ \t]+)?Answer[ \t]*[\:\-][ \t]*([\(]?[A-Da-d][\)\.]?)', block)
             correct_letter = re.sub(r'[\(\)\.]', '', ans_match.group(1)).upper() if ans_match else ""
 
-            # 2. Capture Explanation / Why It's Tricky
+            # 2. Capture Explanation / Why It's Tricky / Why Important & Tricky
             exp_match = re.search(
-                r'(?i)(?:(?:Detailed[ \t]+)?Explanation|Why it[\'\’]s tricky)[ \t]*[\:\-][ \t]*(.*)',
+                r'(?i)(?:(?:Detailed[ \t]+)?Explanation|Why[ \t]+(?:it[\'\’]s[ \t]+tricky|Important(?:[ \t]*&[ \t]*Tricky)?))[ \t]*[\:\-][ \t]*(.*)',
                 block,
                 re.DOTALL
             )
@@ -261,9 +274,9 @@ def extract_questions_from_pdf(filepath, _parser_version=6):
             # 3. Clean block to isolate Question & Options
             q_and_opts = block
 
-            # Remove Explanation / Why It's Tricky / Why It's Important completely
+            # Remove Explanation / Why It's Tricky / Why Important & Tricky completely
             q_and_opts = re.sub(
-                r'(?i)(?:(?:Detailed[ \t]+)?Explanation|Why it[\'\’]s tricky|Why it[\'\’]s important)[ \t]*[\:\-][\s\S]*',
+                r'(?i)(?:(?:Detailed[ \t]+)?Explanation|Why[ \t]+(?:it[\'\’]s[ \t]+(?:tricky|important)|Important(?:[ \t]*&[ \t]*Tricky)?))[ \t]*[\:\-][\s\S]*',
                 '',
                 q_and_opts
             )
@@ -271,8 +284,10 @@ def extract_questions_from_pdf(filepath, _parser_version=6):
             # Remove ONLY the Answer line (preserves 2-column options if any sit below it)
             q_and_opts = re.sub(r'(?im)^[ \t]*(?:Correct[ \t]+)?Answer[ \t]*[\:\-][^\n]*', '', q_and_opts)
 
-            # Strip footers, inline shift tags, and exam source lines without touching question text
+            # Strip footers, inline shift tags, and "Asked in:" / exam source lines
             q_and_opts = re.sub(r'(?im)^.*Page[ \t]+\d+[ \t]+of[ \t]+\d+.*$', '', q_and_opts)
+            q_and_opts = re.sub(r'(?im)^.*40 Tricky MCQs.*$', '', q_and_opts)
+            q_and_opts = re.sub(r'(?im)[ \t]*Asked[ \t]+in[ \t]*[\:\-].*$', '', q_and_opts)
             q_and_opts = re.sub(r'(?im)[ \t]*RRB NTPC\b.*$', '', q_and_opts)
             q_and_opts = re.sub(r'(?im)[ \t]*[\-\s]*Exam(?:[ \t]+Source|[ \t]+Shift)?[ \t]*[\:\-].*$', '', q_and_opts)
             q_and_opts = re.sub(r'(?im)^[ \t]*Topic[ \t]*[\:\-].*$', '', q_and_opts)
@@ -337,6 +352,7 @@ def extract_questions_from_pdf(filepath, _parser_version=6):
 
                     # Clean trailing footers / next-section titles from explanation
                     explanation = re.sub(r'(?im)^.*Page[ \t]+\d+[ \t]+of[ \t]+\d+.*$', '', explanation)
+                    explanation = re.sub(r'(?im)^.*40 Tricky MCQs.*$', '', explanation)
                     explanation = re.sub(r'(?im)^[ \t]*Part[ \t]+\d+[ \t]*:.*$', '', explanation)
                     explanation = re.sub(r'(?im)^[ \t]*\d+\.[ \t]+[A-Z][^\n]*$', '', explanation)
                     explanation = re.sub(r'\s+', ' ', explanation).strip()
@@ -437,7 +453,7 @@ def get_global_data():
     return {
         "marks": {"Rajat": 0, "Manab": 0, "Subho": 0, "Srijani": 0},
         "adv_marks": {"Rajat": 0, "Manab": 0, "Subho": 0, "Srijani": 0},
-        "ca_marks": {"Rajat": 0, "Manab": 0, "Subho": 0, "Srijani": 0},
+        "ca_marks": {"Rajat": 0.0, "Manab": 0.0, "Subho": 0.0, "Srijani": 0.0},
         
         "time_taken": {
             "basic": {"Rajat": 0, "Manab": 0, "Subho": 0, "Srijani": 0},
@@ -470,8 +486,13 @@ def format_time_str(seconds):
         return f"{m}m {s}s"
     return "-"
 
+def format_score(val):
+    val = round(val, 2)
+    return str(int(val)) if val == int(val) else f"{val:.2f}".rstrip('0').rstrip('.')
+
+# ----------------- GRADING LOGIC (CA NEGATIVE MARKING -0.25) -----------------
 def submit_test(phase_id, current_user, questions, test_phase, score_key, completion_key):
-    score = 0
+    score = 0.0
     saved_answers = {}
     
     start_time = st.session_state.get(f"{phase_id}_start_time_{current_user}", time.time())
@@ -488,13 +509,16 @@ def submit_test(phase_id, current_user, questions, test_phase, score_key, comple
         if user_ans == q_data_['correct']:
             score += 1
         else:
+            # Apply -0.25 negative marking ONLY for attempted wrong answers in Current Affairs
+            if phase_id == "ca" and user_ans != "TIMEOUT":
+                score -= 0.25
             global_data["mistakes"][current_user].append({
                 "phase": test_phase,
                 "topic": q_data_.get('topic', 'General Knowledge'),
                 "q": q_data_['q']
             })
             
-    global_data[score_key][current_user] = score
+    global_data[score_key][current_user] = round(score, 2)
     global_data["submitted_answers"][phase_id][current_user] = saved_answers
     global_data[completion_key][current_user] = True
 
@@ -563,7 +587,7 @@ elif st.session_state.get('is_admin', False):
         if st.button(f"Wipe Data for {reset_student} 🗑️"):
             global_data["marks"][reset_student] = 0
             global_data["adv_marks"][reset_student] = 0
-            global_data["ca_marks"][reset_student] = 0
+            global_data["ca_marks"][reset_student] = 0.0
             global_data["time_taken"]["basic"][reset_student] = 0
             global_data["time_taken"]["advanced"][reset_student] = 0
             global_data["time_taken"]["ca"][reset_student] = 0
@@ -574,6 +598,9 @@ elif st.session_state.get('is_admin', False):
             global_data["completed_adv"][reset_student] = False
             global_data["completed_ca"][reset_student] = False
             global_data["mistakes"][reset_student] = []
+            global_data["submitted_answers"]["basic"][reset_student] = {}
+            global_data["submitted_answers"]["advanced"][reset_student] = {}
+            global_data["submitted_answers"]["ca"][reset_student] = {}
             st.success(f"Wiped all records for {reset_student}.")
             time.sleep(1)
             st.rerun()
@@ -603,9 +630,9 @@ elif st.session_state.get('is_admin', False):
     cols[0].write("**Student**")
     cols[1].write("**Basic**")
     cols[2].write("**Adv**")
-    cols[3].write("**CA**")
-    cols[4].write("**Correct**")
-    cols[5].write("**Wrong**")
+    cols[3].write("**CA (-0.25)**")
+    cols[4].write("**Total Score**")
+    cols[5].write("**Wrong/Skip**")
     cols[6].write("**Basic Time**")
     cols[7].write("**Adv Time**")
     cols[8].write("**CA Time**")
@@ -614,9 +641,9 @@ elif st.session_state.get('is_admin', False):
     for s in students:
         b_score = global_data["marks"][s] if global_data["completed_basic"][s] else 0
         a_score = global_data["adv_marks"][s] if global_data["completed_adv"][s] else 0
-        ca_score = global_data["ca_marks"][s] if global_data["completed_ca"][s] else 0
+        ca_score = global_data["ca_marks"][s] if global_data["completed_ca"][s] else 0.0
         
-        t_correct = b_score + a_score + ca_score
+        t_score = round(b_score + a_score + ca_score, 2)
         t_wrong = len(global_data["mistakes"][s])
         
         b_time = global_data["time_taken"]["basic"][s] if global_data["completed_basic"][s] else 0
@@ -625,10 +652,10 @@ elif st.session_state.get('is_admin', False):
         t_time = b_time + a_time + c_time
         
         cols[0].write(f"**{s}**")
-        cols[1].write(str(b_score) if global_data["completed_basic"][s] else "-")
-        cols[2].write(str(a_score) if global_data["completed_adv"][s] else "-")
-        cols[3].write(str(ca_score) if global_data["completed_ca"][s] else "-")
-        cols[4].write(str(t_correct))
+        cols[1].write(format_score(b_score) if global_data["completed_basic"][s] else "-")
+        cols[2].write(format_score(a_score) if global_data["completed_adv"][s] else "-")
+        cols[3].write(format_score(ca_score) if global_data["completed_ca"][s] else "-")
+        cols[4].write(format_score(t_score))
         cols[5].write(str(t_wrong))
         cols[6].write(format_time_str(b_time) if global_data["completed_basic"][s] else "-")
         cols[7].write(format_time_str(a_time) if global_data["completed_adv"][s] else "-")
@@ -657,19 +684,19 @@ else:
         
         b_score = global_data["marks"][current_user] if global_data["completed_basic"][current_user] else 0
         a_score = global_data["adv_marks"][current_user] if global_data["completed_adv"][current_user] else 0
-        ca_score = global_data["ca_marks"][current_user] if global_data["completed_ca"][current_user] else 0
+        ca_score = global_data["ca_marks"][current_user] if global_data["completed_ca"][current_user] else 0.0
         
-        total_correct = b_score + a_score + ca_score
+        total_score = round(b_score + a_score + ca_score, 2)
         total_wrong = len(global_data["mistakes"][current_user])
         
         score_html = f"""<div style="display: flex; gap: 20px; margin-bottom: 20px;">
         <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 15px; border-radius: 8px; color: white; flex: 1; text-align: center;">
-        <h2 style="margin: 0; font-size: 28px; color: white;">{total_correct}</h2>
-        <p style="margin: 0; font-size: 14px;">Total Correct Answers</p>
+        <h2 style="margin: 0; font-size: 28px; color: white;">{format_score(total_score)}</h2>
+        <p style="margin: 0; font-size: 14px;">Total Net Score (CA: -0.25/wrong)</p>
         </div>
         <div style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); padding: 15px; border-radius: 8px; color: white; flex: 1; text-align: center;">
         <h2 style="margin: 0; font-size: 28px; color: white;">{total_wrong}</h2>
-        <p style="margin: 0; font-size: 14px;">Total Wrong Answers</p>
+        <p style="margin: 0; font-size: 14px;">Total Wrong / Unanswered</p>
         </div>
         </div>"""
         st.markdown(score_html, unsafe_allow_html=True)
@@ -700,33 +727,136 @@ else:
             
         st.markdown("<hr>", unsafe_allow_html=True)
 
+    # ----------------- TIMER DURATIONS -----------------
     phase_keys = {
-        "Basic Test": ("basic", "Section: Basic Test", "marks", "completed_basic", 720),
-        "Advanced Test": ("advanced", "Section: Advanced Test", "adv_marks", "completed_adv", 720),
-        "Current Affairs": ("ca", "Section: Current Affairs", "ca_marks", "completed_ca", 900),
+        "Basic Test": ("basic", "Section: Basic Test", "marks", "completed_basic", 720),           # 12 min
+        "Advanced Test": ("advanced", "Section: Advanced Test", "adv_marks", "completed_adv", 720), # 12 min
+        "Current Affairs": ("ca", "Section: Current Affairs", "ca_marks", "completed_ca", 900),     # 15 min
     }
     
     phase_id, header_title, score_key, completion_key, test_duration = phase_keys[test_phase]
     questions = get_student_questions(current_user, phase_id)
     
-    # Main Exam Layout Split
-    col_main, col_panel = st.columns([7.5, 2.5], gap="large")
-    
+    # ----------------- SUBMITTED RESPONSE SHEET (UPDATED) -----------------
     if global_data[completion_key][current_user]:
-        with col_main:
-            st.success(f"You have successfully submitted the {test_phase}.")
-            time_t = global_data["time_taken"][phase_id][current_user]
-            submit_stamp = global_data["submit_timestamps"][phase_id][current_user]
-            m, s = divmod(time_t, 60)
-            st.info(f"⏱️ **Duration:** {m} minutes and {s} seconds | 📅 **Submitted:** {submit_stamp}")
-            
+        st.success(f"You have successfully submitted the {test_phase}.")
+        time_t = global_data["time_taken"][phase_id][current_user]
+        submit_stamp = global_data["submit_timestamps"][phase_id][current_user]
+        section_score = format_score(global_data[score_key][current_user])
+        m, s = divmod(time_t, 60)
+        neg_note = " (includes -0.25 per wrong answer)" if phase_id == "ca" else ""
+        st.info(f"🏆 **Score:** {section_score}{neg_note} | ⏱️ **Duration:** {m}m {s}s | 📅 **Submitted:** {submit_stamp}")
+
+        submitted_ans_map = global_data["submitted_answers"][phase_id][current_user]
+        correct_cnt = 0
+        wrong_cnt = 0
+        unanswered_cnt = 0
+        for i, q_data in enumerate(questions):
+            u_ans = submitted_ans_map.get(i, "TIMEOUT")
+            if u_ans == q_data["correct"]:
+                correct_cnt += 1
+            elif u_ans == "TIMEOUT":
+                unanswered_cnt += 1
+            else:
+                wrong_cnt += 1
+
+        stat_c1, stat_c2, stat_c3, stat_c4 = st.columns(4)
+        stat_c1.markdown(
+            f'<div class="time-card"><b>Total Questions</b><br><span style="font-size:18px; font-weight:bold; color:#1e293b;">{len(questions)}</span></div>',
+            unsafe_allow_html=True
+        )
+        stat_c2.markdown(
+            f'<div class="time-card" style="border-left:4px solid #10b981;"><b>Correct</b><br><span style="font-size:18px; font-weight:bold; color:#059669;">{correct_cnt}</span></div>',
+            unsafe_allow_html=True
+        )
+        stat_c3.markdown(
+            f'<div class="time-card" style="border-left:4px solid #ef4444;"><b>Wrong</b><br><span style="font-size:18px; font-weight:bold; color:#dc2626;">{wrong_cnt}</span></div>',
+            unsafe_allow_html=True
+        )
+        stat_c4.markdown(
+            f'<div class="time-card" style="border-left:4px solid #f59e0b;"><b>Unanswered</b><br><span style="font-size:18px; font-weight:bold; color:#d97706;">{unanswered_cnt}</span></div>',
+            unsafe_allow_html=True
+        )
+
+        st.markdown("<br>", unsafe_allow_html=True)
+        st.subheader(f"📝 {test_phase} — Your Response Sheet")
+        review_filter = st.radio(
+            "Filter Responses:",
+            ["All Questions", "Correct Only", "Wrong Only", "Unanswered Only"],
+            horizontal=True,
+            key=f"review_filter_{phase_id}_{current_user}"
+        )
+
+        shown_count = 0
+        for i, q_data in enumerate(questions):
+            user_ans = submitted_ans_map.get(i, "TIMEOUT")
+            correct_ans = q_data["correct"]
+
+            if user_ans == correct_ans:
+                status = "correct"
+            elif user_ans == "TIMEOUT":
+                status = "unanswered"
+            else:
+                status = "wrong"
+
+            if review_filter == "Correct Only" and status != "correct":
+                continue
+            if review_filter == "Wrong Only" and status != "wrong":
+                continue
+            if review_filter == "Unanswered Only" and status != "unanswered":
+                continue
+
+            shown_count += 1
+            border_color = {"correct": "#10b981", "wrong": "#ef4444", "unanswered": "#f59e0b"}[status]
+
+            if status == "correct":
+                marks_badge = "<span style='color:#059669; font-weight:bold;'>+1 Mark ✔️</span>"
+                your_resp_html = f"<div style='color:#059669; font-weight:600;'>Your Response: {format_question_html(user_ans)} (Correct)</div>"
+            elif status == "unanswered":
+                marks_badge = "<span style='color:#d97706; font-weight:bold;'>0 Marks ⏱️</span>"
+                your_resp_html = "<div style='color:#d97706; font-weight:600;'>Your Response: Not Attempted</div>"
+            else:
+                penalty_txt = "-0.25 Marks ❌" if phase_id == "ca" else "0 Marks ❌"
+                marks_badge = f"<span style='color:#dc2626; font-weight:bold;'>{penalty_txt}</span>"
+                your_resp_html = f"<div style='color:#dc2626; font-weight:600;'>Your Response: {format_question_html(user_ans)} (Wrong)</div>"
+
+            exp_html = ""
+            if q_data.get("exp"):
+                exp_html = (
+                    f"<div style='margin-top:10px; padding:10px 12px; background:#eff6ff; "
+                    f"border-left:3px solid #3b82f6; border-radius:4px; color:#1e3a8a; font-size:14px;'>"
+                    f"<b>Explanation:</b> {format_question_html(q_data['exp'])}</div>"
+                )
+
+            card_html = f"""
+            <div class="review-card" style="border-left: 5px solid {border_color};">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span style="font-weight:bold; color:#3b5998; font-size:14px;">Question {i + 1} of {len(questions)}</span>
+                    {marks_badge}
+                </div>
+                <div style="color:#111111; font-size:15px; font-weight:600; line-height:1.6; margin-bottom:10px;">
+                    {format_question_html(q_data['q'])}
+                </div>
+                {your_resp_html}
+                <div style="color:#047857; font-weight:600; margin-top:4px;">Correct Answer: {format_question_html(correct_ans)}</div>
+                {exp_html}
+            </div>
+            """
+            st.markdown(card_html, unsafe_allow_html=True)
+
+        if shown_count == 0:
+            st.info(f"No questions found under **{review_filter}**.")
+
     elif phase_id == "advanced" and not global_data["completed_basic"][current_user]:
-        with col_main:
-            st.warning("⚠️ You must submit the Basic Test before accessing this section.")
+        st.warning("⚠️ You must submit the Basic Test before accessing this section.")
+
     elif phase_id == "ca" and not global_data["completed_adv"][current_user]:
-        with col_main:
-            st.warning("⚠️ You must submit the Advanced Test before accessing this section.")
+        st.warning("⚠️ You must submit the Advanced Test before accessing this section.")
+
     else:
+        # Main Exam Layout Split
+        col_main, col_panel = st.columns([7.5, 2.5], gap="large")
+
         # Initialize User State for this specific phase
         if f"{phase_id}_idx_{current_user}" not in st.session_state:
             st.session_state[f"{phase_id}_idx_{current_user}"] = 0
@@ -804,9 +934,10 @@ else:
         with col_main:
             if idx < len(questions):
                 q_data = questions[idx]
+                neg_badge = " | <span style='color:#dc2626;'>Negative Marking: -0.25</span>" if phase_id == "ca" else ""
                 
                 st.markdown(
-                    f'<div class="section-header">Question Type : Multiple Choice Question | Question No. {idx + 1} of {len(questions)}</div>',
+                    f'<div class="section-header">Question Type : Multiple Choice Question | Question No. {idx + 1} of {len(questions)}{neg_badge}</div>',
                     unsafe_allow_html=True
                 )
                 

@@ -1,2 +1,6 @@
 streamlit
 pypdf
+streamlit>=1.37.0
+streamlit-webrtc
+av
+Pillow
